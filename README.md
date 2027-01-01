@@ -161,6 +161,12 @@ https://discord.com/api/webhooks/1243529342621978694/kq1Vc3NsN4d3SB0MAusB-xbY_e8
 - 默认值：`False`
 - 说明：指明是否只转发 @机器人 的消息
 
+### dcqq_relay_hide_id
+
+- 类型：`bool`
+- 默认值：`False`
+- 说明：是否隐藏转发消息中的 QQ 号与 Discord 用户名 ID
+
 ## 特别感谢
 
 - [nonebot2](https://github.com/nonebot/nonebot2)
