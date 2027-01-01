@@ -33,7 +33,7 @@ from nonebot_plugin_localstore import get_plugin_cache_dir
 from nonebot_plugin_orm import get_session
 from sqlalchemy import select
 
-from .config import Link, discord_proxy
+from .config import Link, discord_proxy, plugin_config
 from .model import MsgID
 from .utils import (
     get_dc_member_name,
@@ -405,16 +405,16 @@ class MessageBuilder:
         )
 
     async def build_sender(self, event: GuildMessageCreateEvent) -> qq_MS:
-        return qq_MS.text(
-            (
-                event.member.nick
-                if is_not_unset(event.member)
-                and is_not_unset(event.member.nick)
-                and event.member.nick
-                else event.author.global_name or ""
-            )
-            + f"(@{event.author.username}):\n\n"
+        display_name = (
+            event.member.nick
+            if is_not_unset(event.member)
+            and is_not_unset(event.member.nick)
+            and event.member.nick
+            else event.author.global_name or ""
         )
+        if plugin_config.dcqq_relay_hide_id:
+            return qq_MS.text(f"{display_name or event.author.username}:\n\n")
+        return qq_MS.text(display_name + f"(@{event.author.username}):\n\n")
 
     async def attachment(
         self, seg: dc_MS, bot: dc_Bot, event: GuildMessageCreateEvent
@@ -505,6 +505,8 @@ class MessageBuilder:
         nick, username = await get_dc_member_name(
             bot, event.guild_id, int(seg.data["user_id"])
         )
+        if plugin_config.dcqq_relay_hide_id:
+            return qq_MS.text("@" + (nick or username))
         return qq_MS.text("@" + nick + f"({username})")
 
     async def mention_role(

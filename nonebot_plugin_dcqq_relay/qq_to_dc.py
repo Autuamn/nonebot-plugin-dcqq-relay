@@ -21,7 +21,7 @@ from nonebot.adapters.onebot.v11.event import Reply
 from nonebot_plugin_orm import get_session
 from sqlalchemy import select
 
-from .config import Link, LinkWithWebhook, discord_proxy
+from .config import Link, LinkWithWebhook, discord_proxy, plugin_config
 from .model import MsgID
 from .qq_emoji_dict import qq_emoji_dict
 from .utils import get_file_bytes, skil_to_ogg
@@ -75,8 +75,11 @@ async def create_qq_to_dc(
     if reply := event.reply:
         embeds = [await builder.handle_reply(reply, bot, link), *embeds]
 
+    display_name = event.sender.card or event.sender.nickname or ""
     username = (
-        f"{event.sender.card or event.sender.nickname} [QQ:{event.sender.user_id}]"
+        display_name
+        if plugin_config.dcqq_relay_hide_id
+        else f"{display_name} [QQ:{event.sender.user_id}]"
     )
     avatar = f"https://q.qlogo.cn/g?b=qq&nk={event.sender.user_id}&s=100"
 
@@ -249,15 +252,18 @@ class MessageBuilder:
         guild_id, channel_id = link.dc_guild_id, link.dc_channel_id
 
         if (
-            re.match(r"^.*?\(@.*?\):\n\n", plaintext_msg)
+            re.match(r"^.*?(?:\(@.*?\))?:\n\n", plaintext_msg)
             and str(sender.user_id) == bot.self_id
         ):
             name = plaintext_msg.split("\n")[0][:-1]
             author = EmbedAuthor(name=name)
             plaintext_msg = "\n".join(plaintext_msg.split("\n")[2:])
         else:
+            reply_name = sender.card or sender.nickname or ""
             author = EmbedAuthor(
-                name=(sender.card or sender.nickname or "") + f"[QQ:{sender.user_id}]",
+                name=reply_name
+                if plugin_config.dcqq_relay_hide_id
+                else reply_name + f"[QQ:{sender.user_id}]",
                 icon_url=f"https://q.qlogo.cn/g?b=qq&nk={sender.user_id}&s=100",
             )
 
@@ -302,6 +308,8 @@ class MessageBuilder:
         if not name:
             name = await get_qq_member_name(bot, event.group_id, qq)
 
+        if plugin_config.dcqq_relay_hide_id:
+            return MsgResult(text=f"@{name} ", ensure=True)
         return MsgResult(text=f"[{name}](mailto:{qq}@qq.com)[QQ:{qq}] ", ensure=True)
 
     async def face(
